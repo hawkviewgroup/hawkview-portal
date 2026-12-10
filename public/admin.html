@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hawkview Admin</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/app.css">
+<style>
+  .wrap{max-width:760px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .rowline{display:grid;grid-template-columns:1fr 1.4fr auto auto;gap:8px;align-items:center;margin-bottom:8px}
+  .rowline.sign{grid-template-columns:1fr 70px 70px 1.4fr auto}
+  .item{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .item .site{margin-top:2px}
+  .edit{margin-top:12px;display:grid;gap:10px}
+  .small{font-size:13px;color:var(--muted)}
+  label.chk{display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 0}
+  pre{background:#000;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;overflow:auto;max-height:260px;white-space:pre-wrap}
+  .x{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);padding:8px 10px;cursor:pointer}
+  .x:hover{color:var(--bad);border-color:var(--bad)}
+  @media(max-width:600px){.rowline,.rowline.sign{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<section id="loginView" class="login">
+  <img src="/logo-wide.svg" alt="Hawkview">
+  <div class="sub">Admin</div>
+  <form id="loginForm">
+    <input id="ap" type="password" placeholder="Admin password" autocomplete="current-password" required>
+    <button class="btn">Log in</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</section>
+
+<section id="appView" class="hide">
+  <header class="top">
+    <button class="link" id="openPortal">Open control panel ›</button>
+    <img src="/logo-wide.svg" alt="Hawkview">
+    <button class="link" id="logoutBtn">Log out</button>
+  </header>
+  <div class="wrap">
+    <div id="demoBanner" class="banner hide">Demo mode – Tuya keys aren't added in Netlify yet, so lights are simulated.</div>
+
+    <h2>Cranes</h2>
+    <div class="list" id="craneList"></div>
+    <button class="btn ghost" id="addCrane" style="margin-top:10px">+ Add crane</button>
+
+    <h2>Client logins</h2>
+    <div class="list" id="clientList"></div>
+    <button class="btn ghost" id="addClient" style="margin-top:10px">+ Add client</button>
+
+    <h2>Check a light controller</h2>
+    <div class="card">
+      <div class="small" style="margin-bottom:8px">Paste a Device ID (from the Tuya developer site) to see if it's online and what it reports.</div>
+      <div class="row"><input type="text" id="devId" placeholder="Device ID"><button class="btn small" id="devCheck" style="flex:0 0 auto">Check</button></div>
+      <pre id="devOut" class="hide"></pre>
+    </div>
+  </div>
+</section>
+
+<template id="craneTpl">
+  <div class="card">
+    <div class="item"><div><div class="nm" style="font-weight:600"></div><div class="site"></div></div><button class="btn ghost small tg">Edit</button></div>
+    <div class="edit hide">
+      <div class="grid2"><input type="text" class="f-name" placeholder="Crane name e.g. Bloc – Hunter St Crane 1"><input type="text" class="f-site" placeholder="Site address"></div>
+      <div class="small">Jib light controllers (each is one WT-DMX-M). For alternating colours add two: e.g. "Odd sections" and "Even sections".</div>
+      <div class="zones-ed"></div>
+      <button class="btn ghost small add-zone">+ Add light controller</button>
+      <div class="small">Digital signs (1 panel = 1 m = 96 px). Sign manager link = the VNNOX login page for this client.</div>
+      <div class="signs-ed"></div>
+      <button class="btn ghost small add-sign">+ Add sign</button>
+      <div class="row"><button class="btn save">Save crane</button><button class="btn ghost del">Delete crane</button></div>
+    </div>
+  </div>
+</template>
+
+<template id="clientTpl">
+  <div class="card">
+    <div class="item"><div><div class="nm" style="font-weight:600"></div><div class="site"></div></div><button class="btn ghost small tg">Edit</button></div>
+    <div class="edit hide">
+      <div class="grid2"><input type="text" class="f-name" placeholder="Client / builder name e.g. Bloc"><input type="text" class="f-user" placeholder="Username" autocapitalize="none"></div>
+      <input type="text" class="f-pass" placeholder="New password (leave blank to keep)" autocomplete="off">
+      <label class="chk"><input type="checkbox" class="f-active"> Access turned on</label>
+      <div class="small">Cranes this client can see:</div>
+      <div class="f-cranes"></div>
+      <div class="row"><button class="btn save">Save client</button><button class="btn ghost del">Delete client</button></div>
+    </div>
+  </div>
+</template>
+
+<div class="toast" id="toast"></div>
+<script src="/admin.js"></script>
+</body>
+</html>
