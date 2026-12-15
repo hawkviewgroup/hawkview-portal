@@ -28,6 +28,11 @@ async function load() {
   try { data = await api("/admin/data"); } catch { return; }
   $("loginView").classList.add("hide"); $("appView").classList.remove("hide");
   $("demoBanner").classList.toggle("hide", !data.demo);
+  if (data.demo && data.env) {
+    const e = data.env, yn = (b) => (b ? "found" : "MISSING");
+    $("demoBanner").textContent = `Demo mode – the app can't see the Tuya keys. TUYA_CLIENT_ID: ${yn(e.TUYA_CLIENT_ID)} · TUYA_CLIENT_SECRET: ${yn(e.TUYA_CLIENT_SECRET)} · TUYA_REGION: ${e.TUYA_REGION}` +
+      (e.TUYA_ACCESS_ID_wrong_name || e.TUYA_ACCESS_SECRET_wrong_name ? " · Found TUYA_ACCESS_… names – rename them to TUYA_CLIENT_ID / TUYA_CLIENT_SECRET." : "");
+  }
   renderCranes(); renderClients();
 }
 
