@@ -1,7 +1,7 @@
 // Tuya Cloud (OpenAPI) client for the WT-DMX-M Wi-Fi DMX512 controllers.
 // Needs env vars: TUYA_CLIENT_ID, TUYA_CLIENT_SECRET, TUYA_REGION (us | eu | cn | in | ueaz | weaz or a full URL)
 import crypto from "node:crypto";
-import { getDemo, setDemo } from "./store.mjs";
+import { getDemo, setDemo, getPixelState, setPixelState } from "./store.mjs";
 
 const HOSTS = {
   us: "https://openapi.tuyaus.com",
@@ -60,8 +60,9 @@ export async function tuya(method, path, body) {
 const toMap = (list) => Object.fromEntries((list || []).map((x) => [x.code, x.value]));
 
 // Read a controller and return a simple state object.
-export async function readLight(deviceId) {
+export async function readLight(deviceId, zone = {}) {
   if (!tuyaLive()) return { ...(await getDemo(deviceId)), online: true, demo: true };
+  if (zone.mode === "pixel") return readPixel(deviceId);
   const [status, info] = await Promise.all([
     tuya("GET", `/v1.0/devices/${deviceId}/status`),
     tuya("GET", `/v1.0/devices/${deviceId}`).catch(() => ({})),
@@ -82,7 +83,8 @@ export async function readLight(deviceId) {
 }
 
 // Apply an action. action: {type:"power",on} | {type:"colour",h,s,v} | {type:"white",brightness} | {type:"brightness",value}
-export async function applyLight(deviceId, action) {
+export async function applyLight(deviceId, action, zone = {}) {
+  if (tuyaLive() && zone.mode === "pixel") return applyPixel(deviceId, action, zone);
   if (!tuyaLive()) {
     const st = await getDemo(deviceId);
     if (action.type === "power") st.on = !!action.on;
@@ -114,4 +116,69 @@ export async function applyLight(deviceId, action) {
   }
   if (!cmds.length) throw new Error("Unknown action");
   await tuya("POST", `/v1.0/devices/${deviceId}/commands`, { commands: cmds });
+}
+
+// ---------- Pixel mode ----------
+// For floods whose DMX layout starts with a dimmer channel (e.g. the current RGBW floods on d002).
+// The WT-DMX-M treats every 4 DMX channels as one "pixel" (block in Smart Life's paint screen).
+// We keep the dimmer block(s) painted a fixed colour (green by default) so the flood's dimmer
+// stays at full, and paint the colour block(s) with the colour the client picks.
+//
+// paint_colour_data (DP 61, raw), worked out from captures of the Smart Life app:
+//   00 02 00 14 01 | H(2) S(2) V(2) | 0x80+N | block numbers (1-based)
+//   byte 3 = 0x14 (20 blocks on the app's strip), byte 4 = 01 pencil (00 = fill whole strip)
+const PAINT_BLOCKS = 20;
+
+export function paintPayload(h, s, v, blocks) {
+  const list = [...new Set(blocks)].filter((b) => b >= 1 && b <= PAINT_BLOCKS).slice(0, 20);
+  const w16 = (x) => [(x >> 8) & 255, x & 255];
+  const bytes = [0x00, 0x02, 0x00, PAINT_BLOCKS, 0x01,
+    ...w16(Math.round(h) % 361), ...w16(Math.round(s)), ...w16(Math.round(v)),
+    0x80 | list.length, ...list];
+  return Buffer.from(bytes).toString("base64");
+}
+
+const parseBlocks = (x, dflt) => {
+  const list = String(x ?? "").split(/[^0-9]+/).map(Number).filter((n) => n >= 1 && n <= PAINT_BLOCKS);
+  return list.length ? list : dflt;
+};
+
+const sendProps = (deviceId, props) => tuya("POST", `/v2.0/cloud/thing/${deviceId}/shadow/properties/issue`,
+  { properties: JSON.stringify(props) });
+
+async function readPixel(deviceId) {
+  const [status, info] = await Promise.all([
+    tuya("GET", `/v1.0/devices/${deviceId}/status`),
+    tuya("GET", `/v1.0/devices/${deviceId}`).catch(() => ({})),
+  ]);
+  const m = toMap(status);
+  const st = await getPixelState(deviceId);
+  return { ...st, online: info.online !== false, on: !!(m.switch_led ?? m.switch) };
+}
+
+async function applyPixel(deviceId, action, zone) {
+  const st = await getPixelState(deviceId);
+  if (action.type === "power") {
+    await tuya("POST", `/v1.0/devices/${deviceId}/commands`, { commands: [{ code: "switch_led", value: !!action.on }] });
+    st.on = !!action.on;
+    await setPixelState(deviceId, st);
+    return;
+  }
+  if (action.type === "colour") Object.assign(st, { mode: "colour", h: action.h, s: action.s, v: action.v });
+  else if (action.type === "white") Object.assign(st, { mode: "white", brightness: action.brightness });
+  else if (action.type === "brightness") { if (st.mode === "white") st.brightness = action.value; else st.v = action.value; }
+  else throw new Error("Unknown action");
+  st.on = true;
+
+  // White = equal R, G and B (saturation 0) on the colour block
+  const [h, s, v] = st.mode === "white" ? [0, 0, st.brightness] : [st.h, st.s, st.v];
+  const dimmerBlocks = parseBlocks(zone.dimmerBlocks, [1]);
+  const colourBlocks = parseBlocks(zone.colourBlocks, [2]);
+  const dimmerHue = Number.isFinite(+zone.dimmerHue) ? +zone.dimmerHue : 120;
+
+  await tuya("POST", `/v1.0/devices/${deviceId}/commands`, { commands: [
+    { code: "switch_led", value: true }, { code: "work_mode", value: "colour" }] });
+  await sendProps(deviceId, { paint_colour_data: paintPayload(dimmerHue, 1000, 1000, dimmerBlocks) });
+  await sendProps(deviceId, { paint_colour_data: paintPayload(h, s, Math.max(10, v), colourBlocks) });
+  await setPixelState(deviceId, st);
 }

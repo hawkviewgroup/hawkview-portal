@@ -12,6 +12,8 @@
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .rowline{display:grid;grid-template-columns:1fr 1.4fr auto auto;gap:8px;align-items:center;margin-bottom:8px}
   .rowline.sign{grid-template-columns:1fr 70px 70px 1.4fr auto}
+  .zonebox{border-left:3px solid var(--line);padding-left:8px;margin-bottom:10px}
+  .rowline.zmode{grid-template-columns:1.6fr 1fr 1fr 1fr}
   .item{display:flex;justify-content:space-between;align-items:center;gap:10px}
   .item .site{margin-top:2px}
   .edit{margin-top:12px;display:grid;gap:10px}
@@ -20,7 +22,7 @@
   pre{background:#000;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;overflow:auto;max-height:260px;white-space:pre-wrap}
   .x{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);padding:8px 10px;cursor:pointer}
   .x:hover{color:var(--bad);border-color:var(--bad)}
-  @media(max-width:600px){.rowline,.rowline.sign{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
+  @media(max-width:600px){.rowline,.rowline.sign,.rowline.zmode{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
