@@ -135,7 +135,13 @@ export default async (req) => {
     if (me.role !== "admin") return fail("Not allowed", 403);
 
     if (path === "/admin/data" && method === "GET") {
-      return json({ demo: !tuyaLive(), cranes: data.cranes, clients: data.clients.map(publicClient) });
+      // Which settings the app can see (true/false only, never the values)
+      const env = {
+        TUYA_CLIENT_ID: !!process.env.TUYA_CLIENT_ID, TUYA_CLIENT_SECRET: !!process.env.TUYA_CLIENT_SECRET,
+        TUYA_REGION: process.env.TUYA_REGION ? "set" : "missing",
+        TUYA_ACCESS_ID_wrong_name: !!process.env.TUYA_ACCESS_ID, TUYA_ACCESS_SECRET_wrong_name: !!process.env.TUYA_ACCESS_SECRET,
+      };
+      return json({ demo: !tuyaLive(), env, cranes: data.cranes, clients: data.clients.map(publicClient) });
     }
 
     if (path === "/admin/cranes" && method === "POST") {
