@@ -33,10 +33,27 @@ async function load() {
 
 // ---------- cranes ----------
 function zoneRow(z = {}) {
-  const d = document.createElement("div"); d.className = "rowline";
-  d.innerHTML = `<input type="text" class="z-name" placeholder="Name e.g. Odd sections" value="${esc(z.name)}">
-    <input type="text" class="z-id" placeholder="Tuya Device ID" value="${esc(z.deviceId)}">
-    <button class="btn ghost small chk">Check</button><button class="x">✕</button>`;
+  const d = document.createElement("div"); d.className = "zonebox";
+  const pixel = z.mode === "pixel";
+  d.innerHTML = `<div class="rowline">
+      <input type="text" class="z-name" placeholder="Name e.g. Odd sections" value="${esc(z.name)}">
+      <input type="text" class="z-id" placeholder="Tuya Device ID" value="${esc(z.deviceId)}">
+      <button class="btn ghost small chk">Check</button><button class="x">✕</button></div>
+    <div class="rowline zmode">
+      <select class="z-mode">
+        <option value="standard"${pixel ? "" : " selected"}>Standard RGBW lights</option>
+        <option value="pixel"${pixel ? " selected" : ""}>Pixel mode (floods with dimmer channel)</option>
+      </select>
+      <input type="text" class="z-dim" placeholder="Dimmer blocks" title="Paint blocks that hold the dimmer on, e.g. 1" value="${esc(z.dimmerBlocks ?? "1")}">
+      <input type="text" class="z-col" placeholder="Colour blocks" title="Paint blocks that set the colour, e.g. 2" value="${esc(z.colourBlocks ?? "2")}">
+      <select class="z-hue" title="Colour that keeps the dimmer on">
+        <option value="120"${(z.dimmerHue ?? 120) == 120 ? " selected" : ""}>Dimmer: green</option>
+        <option value="0"${z.dimmerHue == 0 ? " selected" : ""}>Dimmer: red</option>
+        <option value="240"${z.dimmerHue == 240 ? " selected" : ""}>Dimmer: blue</option>
+      </select></div>`;
+  const opts = d.querySelectorAll(".z-dim,.z-col,.z-hue");
+  const sync = () => opts.forEach((o) => o.classList.toggle("hide", d.querySelector(".z-mode").value !== "pixel"));
+  d.querySelector(".z-mode").onchange = sync; sync();
   d.querySelector(".x").onclick = () => d.remove();
   d.querySelector(".chk").onclick = () => checkDevice(d.querySelector(".z-id").value.trim());
   return d;
@@ -77,7 +94,11 @@ function craneCard(c, open = false) {
       id: c.id,
       name: el.querySelector(".f-name").value,
       site: el.querySelector(".f-site").value,
-      zones: [...zbox.children].map((r) => ({ name: r.querySelector(".z-name").value, deviceId: r.querySelector(".z-id").value.trim() })),
+      zones: [...zbox.children].map((r) => ({
+        name: r.querySelector(".z-name").value, deviceId: r.querySelector(".z-id").value.trim(),
+        mode: r.querySelector(".z-mode").value, dimmerBlocks: r.querySelector(".z-dim").value.trim(),
+        colourBlocks: r.querySelector(".z-col").value.trim(), dimmerHue: +r.querySelector(".z-hue").value,
+      })),
       signs: [...sbox.children].map((r) => ({ name: r.querySelector(".s-name").value, widthM: +r.querySelector(".s-w").value, heightM: +r.querySelector(".s-h").value, manageUrl: r.querySelector(".s-url").value.trim() })),
     };
     try { await api("/admin/cranes", { method: "POST", body }); toast("Crane saved"); load(); } catch (e) { toast(e.message); }

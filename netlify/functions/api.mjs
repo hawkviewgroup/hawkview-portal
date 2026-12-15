@@ -34,7 +34,7 @@ const cranesFor = (me, data) => me.role === "admin" ? data.cranes : data.cranes.
 
 async function craneView(crane) {
   const zones = await Promise.all((crane.zones || []).map(async (z, i) => {
-    try { return { index: i, name: z.name, state: await readLight(z.deviceId) }; }
+    try { return { index: i, name: z.name, state: await readLight(z.deviceId, z) }; }
     catch (e) { return { index: i, name: z.name, state: { online: false }, error: e.message }; }
   }));
   const signs = (crane.signs || []).map((s) => ({
@@ -51,7 +51,13 @@ function sanitiseCrane(b, existing = {}) {
     name: clean(b.name) || "Unnamed crane",
     site: clean(b.site),
     zones: (Array.isArray(b.zones) ? b.zones : []).slice(0, 8)
-      .map((z) => ({ name: clean(z.name, 40) || "Lights", deviceId: clean(z.deviceId, 64) }))
+      .map((z) => ({
+        name: clean(z.name, 40) || "Lights", deviceId: clean(z.deviceId, 64),
+        mode: z.mode === "pixel" ? "pixel" : "standard",
+        dimmerBlocks: clean(z.dimmerBlocks, 40) || "1",
+        colourBlocks: clean(z.colourBlocks, 40) || "2",
+        dimmerHue: num(z.dimmerHue ?? 120, 0, 360),
+      }))
       .filter((z) => z.deviceId),
     signs: (Array.isArray(b.signs) ? b.signs : []).slice(0, 8).map((s) => ({
       name: clean(s.name, 40) || "Sign",
@@ -106,7 +112,7 @@ export default async (req) => {
         // Two-colour: zone 1, 3, 5... get colour A; zone 2, 4, 6... get colour B
         zones.forEach((z, i) => {
           const c = i % 2 === 0 ? a.a : a.b;
-          jobs.push(applyLight(z.deviceId, { type: "colour", h: num(c?.h, 0, 360), s: num(c?.s, 0, 1000), v: num(c?.v ?? 1000, 0, 1000) }));
+          jobs.push(applyLight(z.deviceId, { type: "colour", h: num(c?.h, 0, 360), s: num(c?.s, 0, 1000), v: num(c?.v ?? 1000, 0, 1000) }, z));
         });
       } else {
         const targets = body.zone === "all" || body.zone == null ? zones : [zones[Number(body.zone)]].filter(Boolean);
@@ -117,7 +123,7 @@ export default async (req) => {
         else if (a.type === "white") act.brightness = num(a.brightness ?? 1000, 0, 1000);
         else if (a.type === "brightness") act.value = num(a.value, 0, 1000);
         else return fail("Unknown action");
-        targets.forEach((z) => jobs.push(applyLight(z.deviceId, act)));
+        targets.forEach((z) => jobs.push(applyLight(z.deviceId, act, z)));
       }
       const results = await Promise.allSettled(jobs);
       const errors = results.filter((r) => r.status === "rejected").map((r) => r.reason.message);

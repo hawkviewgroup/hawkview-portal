@@ -37,3 +37,7 @@ export const saveData = (d) => setKey("data", d);
 // Demo-mode light state (used until Tuya keys are added)
 export const getDemo = async (deviceId) => (await getKey("demo:" + deviceId)) || { on: false, mode: "colour", h: 0, s: 1000, v: 1000, brightness: 1000 };
 export const setDemo = (deviceId, st) => setKey("demo:" + deviceId, st);
+
+// Last colour sent to a pixel-mode controller (its paint data can't be read back as a simple colour)
+export const getPixelState = async (deviceId) => (await getKey("px:" + deviceId)) || { on: true, mode: "colour", h: 0, s: 1000, v: 1000, brightness: 1000 };
+export const setPixelState = (deviceId, st) => setKey("px:" + deviceId, st);
