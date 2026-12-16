@@ -15,6 +15,31 @@ const PRESETS = [
   { name: "White", white: true },
 ];
 const DAYS = [[1, "M"], [2, "T"], [3, "W"], [4, "T"], [5, "F"], [6, "S"], [0, "S"]];
+// ---------- colour codes ----------
+// Accepts #771023, 771023, #f00, or 119,16,35 / rgb(119,16,35)
+function parseCode(str) {
+  const t = String(str || "").trim().toLowerCase();
+  let m = t.match(/^#?([0-9a-f]{6})$/);
+  if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+  m = t.match(/^#?([0-9a-f]{3})$/);
+  if (m) return [...m[1]].map((c) => parseInt(c + c, 16));
+  m = t.match(/^(?:rgb\()?\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*\)?$/);
+  if (m) { const v = m.slice(1, 4).map(Number); return v.every((x) => x <= 255) ? v : null; }
+  return null;
+}
+const toHex = (rgb) => "#" + rgb.map((x) => x.toString(16).padStart(2, "0")).join("").toUpperCase();
+function rgbToHs([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: Math.round(((h * 60) + 360) % 360), s: max ? Math.round((d / max) * 1000) : 0 };
+}
+const recent = {
+  get() { try { return JSON.parse(localStorage.getItem("hv_colours") || "[]"); } catch { return []; } },
+  add(hex) { try { localStorage.setItem("hv_colours", JSON.stringify([hex, ...recent.get().filter((x) => x !== hex)].slice(0, 6))); } catch {} },
+};
+
 const GROUP_LABEL = { lights: "jib lights", letters: "block letters", digital: "digital signs" };
 
 // ---------- token storage ----------
@@ -58,6 +83,7 @@ const fmtTime = (hhmm) => {
 // ---------- state ----------
 let me = null, crane = null, tab = "lights";
 const sel = { lights: "all", letters: "all" }; // selected zone per group
+const lastCode = { lights: "", letters: "" }; // colour code shown in the box
 
 // ---------- views ----------
 function showLogin() {
@@ -153,6 +179,14 @@ function renderPanel(group, box) {
     <div class="power"><button class="btn p-on">On</button><button class="btn ghost p-off">Off</button></div>
     <h2>Colour</h2>
     <div class="swatches"></div>
+    <h2>Colour code</h2>
+    <div class="code-row">
+      <input type="color" class="c-pick" value="#771023" title="Pick a colour">
+      <input type="text" class="c-hex" placeholder="e.g. #771023" maxlength="24" autocapitalize="none" autocomplete="off" spellcheck="false">
+      <button class="btn c-go">Apply</button>
+    </div>
+    <div class="small c-help">Type a hex code (#771023) or RGB (119, 16, 35). Brightness is set by the slider below.</div>
+    <div class="recent"></div>
     <div class="slider"><label><span>Custom colour</span><span class="v-hue"></span></label><input type="range" class="hue" min="0" max="360" value="${hue}"></div>
     <div class="slider"><label><span>Colour strength</span><span class="v-sat"></span></label><input type="range" class="sat" min="0" max="1000" value="${sat}"></div>
     <div class="slider"><label><span>Brightness</span><span class="v-bri"></span></label><input type="range" class="bri" min="10" max="1000" value="${bri}"></div>
@@ -221,19 +255,49 @@ function renderPanel(group, box) {
     q(".swatches").appendChild(b);
   });
 
+  // colour code box
+  const applyCode = (code) => {
+    const rgb = parseCode(code);
+    if (!rgb) { q(".c-help").textContent = "That code doesn't look right – try #771023 or 119, 16, 35."; q(".c-help").style.color = "var(--bad)"; return; }
+    const hex = toHex(rgb), { h, s } = rgbToHs(rgb);
+    recent.add(hex); lastCode[group] = hex;
+    if (s < 60) return send({ type: "white", brightness: +q(".bri").value }); // greys/white -> white LEDs
+    q(".hue").value = h; q(".sat").value = s; labels();
+    send({ type: "colour", h, s, v: +q(".bri").value });
+  };
+  if (lastCode[group]) { q(".c-hex").value = lastCode[group]; q(".c-pick").value = lastCode[group].toLowerCase(); }
+  q(".c-pick").addEventListener("input", () => { q(".c-hex").value = q(".c-pick").value.toUpperCase(); });
+  q(".c-pick").addEventListener("change", () => applyCode(q(".c-pick").value));
+  q(".c-hex").addEventListener("input", () => { const rgb = parseCode(q(".c-hex").value); if (rgb) q(".c-pick").value = toHex(rgb).toLowerCase(); });
+  q(".c-hex").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); applyCode(q(".c-hex").value); } });
+  q(".c-go").onclick = () => applyCode(q(".c-hex").value || q(".c-pick").value);
+  recent.get().forEach((hex) => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.innerHTML = `<span class="dot" style="background:${hex}"></span><span>${hex}</span>`;
+    b.onclick = () => { q(".c-hex").value = hex; q(".c-pick").value = hex.toLowerCase(); applyCode(hex); };
+    q(".recent").appendChild(b);
+  });
+
   if (list.length > 1) {
     [["cA", "dA", 0], ["cB", "dB", 6]].forEach(([s, d, def]) => {
       const el = q("." + s);
-      PRESETS.filter((p) => !p.white).forEach((p, i) => el.add(new Option(p.name, i)));
-      el.value = def;
-      const paint = () => { const p = PRESETS[+el.value]; q("." + d).style.background = hsl(p.h, p.s); };
+      PRESETS.filter((p) => !p.white).forEach((p, i) => el.add(new Option(p.name, "p" + i)));
+      recent.get().forEach((hex) => el.add(new Option(hex, hex)));
+      el.value = "p" + def;
+      const paint = () => { const c = pickColour(el.value); q("." + d).style.background = hsl(c.h, c.s); };
       el.onchange = paint; paint();
     });
     q(".twoBtn").onclick = () => {
-      const A = PRESETS[+q(".cA").value], B = PRESETS[+q(".cB").value], v = +q(".bri").value;
+      const A = pickColour(q(".cA").value), B = pickColour(q(".cB").value), v = +q(".bri").value;
       send({ type: "alternate", a: { h: A.h, s: A.s, v }, b: { h: B.h, s: B.s, v } }, "all");
     };
   }
+}
+
+// "p3" = preset 3, "#771023" = a colour code
+function pickColour(val) {
+  if (String(val).startsWith("p")) return PRESETS[+val.slice(1)];
+  return rgbToHs(parseCode(val) || [255, 0, 0]);
 }
 
 // ---------- timers ----------

@@ -107,3 +107,14 @@ input[type=time]{width:100%;background:var(--panel2);border:1px solid var(--line
 .day{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:10px 0;font-weight:600;cursor:pointer;color:var(--muted)}
 .day.on{background:var(--brand);border-color:var(--brand-hi);color:#fff}
 .dim{opacity:.4;pointer-events:none}
+
+/* colour code box */
+.code-row{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center}
+.code-row input[type=color]{width:52px;height:48px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer}
+.code-row input[type=color]::-webkit-color-swatch-wrapper{padding:4px}
+.code-row input[type=color]::-webkit-color-swatch{border:0;border-radius:7px}
+.code-row .c-hex{font-family:ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase}
+.c-help{margin-top:8px}
+.recent{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.recent .chip{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.code-row .c-hex::placeholder{text-transform:none;font-family:inherit}
