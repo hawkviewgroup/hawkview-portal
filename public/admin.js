@@ -50,7 +50,7 @@ function zoneRow(z = {}, placeholder = "Name e.g. Odd sections") {
         <option value="pixel"${pixel ? " selected" : ""}>Pixel mode (floods with dimmer channel)</option>
       </select>
       <input type="text" class="z-dim" placeholder="Dimmer blocks" title="Paint blocks that hold the dimmer on, e.g. 1" value="${esc(z.dimmerBlocks ?? "1")}">
-      <input type="text" class="z-col" placeholder="Colour blocks" title="Paint blocks that set the colour, e.g. 2" value="${esc(z.colourBlocks ?? "2")}">
+      <input type="text" class="z-col" placeholder="Colour blocks (all)" title="all = fill the whole strip with the colour (recommended), or block numbers e.g. 2" value="${esc(z.colourBlocks ?? "all")}">
       <select class="z-hue" title="Colour that keeps the dimmer on">
         <option value="120"${(z.dimmerHue ?? 120) == 120 ? " selected" : ""}>Dimmer: green</option>
         <option value="0"${z.dimmerHue == 0 ? " selected" : ""}>Dimmer: red</option>
