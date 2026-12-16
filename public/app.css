@@ -87,3 +87,23 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .toast.show{opacity:1}
 .busy{opacity:.55;pointer-events:none}
 footer{color:#555;font-size:12px;text-align:center;margin-top:36px}
+
+/* section headings inside Signs */
+h2.section{color:var(--text);font-size:15px;letter-spacing:.12em;margin-top:30px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.small{font-size:13px;color:var(--muted)}
+
+/* timers */
+.timer{display:grid;gap:14px}
+.toggle{display:flex;align-items:center;gap:12px;font-weight:600;cursor:pointer}
+.toggle input{display:none}
+.toggle .track{width:46px;height:28px;border-radius:14px;background:#333;position:relative;transition:background .15s;flex:0 0 auto}
+.toggle .track:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.toggle input:checked + .track{background:var(--brand-hi)}
+.toggle input:checked + .track:after{left:21px}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.times label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+input[type=time]{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--text);font-size:17px;color-scheme:dark}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
+.day{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:10px 0;font-weight:600;cursor:pointer;color:var(--muted)}
+.day.on{background:var(--brand);border-color:var(--brand-hi);color:#fff}
+.dim{opacity:.4;pointer-events:none}

@@ -37,11 +37,11 @@ async function load() {
 }
 
 // ---------- cranes ----------
-function zoneRow(z = {}) {
+function zoneRow(z = {}, placeholder = "Name e.g. Odd sections") {
   const d = document.createElement("div"); d.className = "zonebox";
   const pixel = z.mode === "pixel";
   d.innerHTML = `<div class="rowline">
-      <input type="text" class="z-name" placeholder="Name e.g. Odd sections" value="${esc(z.name)}">
+      <input type="text" class="z-name" placeholder="${placeholder}" value="${esc(z.name)}">
       <input type="text" class="z-id" placeholder="Tuya Device ID" value="${esc(z.deviceId)}">
       <button class="btn ghost small chk">Check</button><button class="x">✕</button></div>
     <div class="rowline zmode">
@@ -74,6 +74,12 @@ function signRow(s = {}) {
   return d;
 }
 
+const readZone = (r) => ({
+  name: r.querySelector(".z-name").value, deviceId: r.querySelector(".z-id").value.trim(),
+  mode: r.querySelector(".z-mode").value, dimmerBlocks: r.querySelector(".z-dim").value.trim(),
+  colourBlocks: r.querySelector(".z-col").value.trim(), dimmerHue: +r.querySelector(".z-hue").value,
+});
+
 function renderCranes() {
   const list = $("craneList"); list.innerHTML = "";
   if (!data.cranes.length) list.innerHTML = '<div class="small">No cranes yet.</div>';
@@ -83,14 +89,17 @@ function renderCranes() {
 function craneCard(c, open = false) {
   const el = $("craneTpl").content.firstElementChild.cloneNode(true);
   el.querySelector(".nm").textContent = c.name || "New crane";
-  el.querySelector(".site").textContent = [c.site, `${(c.zones || []).length} light controller(s)`, `${(c.signs || []).length} sign(s)`].filter(Boolean).join(" · ");
+  el.querySelector(".site").textContent = [c.site, `${(c.zones || []).length} jib light`, `${(c.letters || []).length} block letter`, `${(c.signs || []).length} digital sign`].filter(Boolean).join(" · ");
   const ed = el.querySelector(".edit");
   el.querySelector(".tg").onclick = () => ed.classList.toggle("hide");
   if (open) ed.classList.remove("hide");
   el.querySelector(".f-name").value = c.name || "";
   el.querySelector(".f-site").value = c.site || "";
-  const zbox = el.querySelector(".zones-ed"), sbox = el.querySelector(".signs-ed");
+  el.querySelector(".f-tz").value = c.tz || "Australia/Sydney";
+  const zbox = el.querySelector(".zones-ed"), sbox = el.querySelector(".signs-ed"), lbox = el.querySelector(".letters-ed");
   (c.zones || []).forEach((z) => zbox.appendChild(zoneRow(z)));
+  (c.letters || []).forEach((z) => lbox.appendChild(zoneRow(z, "Name e.g. Block letters")));
+  el.querySelector(".add-letter").onclick = () => lbox.appendChild(zoneRow({}, "Name e.g. Block letters"));
   (c.signs || []).forEach((s) => sbox.appendChild(signRow(s)));
   el.querySelector(".add-zone").onclick = () => zbox.appendChild(zoneRow());
   el.querySelector(".add-sign").onclick = () => sbox.appendChild(signRow());
@@ -99,11 +108,9 @@ function craneCard(c, open = false) {
       id: c.id,
       name: el.querySelector(".f-name").value,
       site: el.querySelector(".f-site").value,
-      zones: [...zbox.children].map((r) => ({
-        name: r.querySelector(".z-name").value, deviceId: r.querySelector(".z-id").value.trim(),
-        mode: r.querySelector(".z-mode").value, dimmerBlocks: r.querySelector(".z-dim").value.trim(),
-        colourBlocks: r.querySelector(".z-col").value.trim(), dimmerHue: +r.querySelector(".z-hue").value,
-      })),
+      tz: el.querySelector(".f-tz").value,
+      zones: [...zbox.children].map(readZone),
+      letters: [...lbox.children].map(readZone),
       signs: [...sbox.children].map((r) => ({ name: r.querySelector(".s-name").value, widthM: +r.querySelector(".s-w").value, heightM: +r.querySelector(".s-h").value, manageUrl: r.querySelector(".s-url").value.trim() })),
     };
     try { await api("/admin/cranes", { method: "POST", body }); toast("Crane saved"); load(); } catch (e) { toast(e.message); }
@@ -181,7 +188,7 @@ $("loginForm").onsubmit = async (e) => {
   } catch (err) { $("loginErr").textContent = err.message; }
 };
 $("logoutBtn").onclick = logout;
-$("addCrane").onclick = () => $("craneList").appendChild(craneCard({ zones: [{}], signs: [] }, true));
+$("addCrane").onclick = () => $("craneList").appendChild(craneCard({ zones: [{}], letters: [], signs: [] }, true));
 $("addClient").onclick = () => $("clientList").appendChild(clientCard({ active: true }, true));
 $("devCheck").onclick = () => checkDevice($("devId").value.trim());
 $("openPortal").onclick = () => { try { localStorage.setItem("hv_token", token); } catch {} window.open("/", "_blank"); };

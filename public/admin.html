@@ -67,10 +67,23 @@
     <div class="item"><div><div class="nm" style="font-weight:600"></div><div class="site"></div></div><button class="btn ghost small tg">Edit</button></div>
     <div class="edit hide">
       <div class="grid2"><input type="text" class="f-name" placeholder="Crane name e.g. Bloc – Hunter St Crane 1"><input type="text" class="f-site" placeholder="Site address"></div>
-      <div class="small">Jib light controllers (each is one WT-DMX-M). For alternating colours add two: e.g. "Odd sections" and "Even sections".</div>
+      <label class="small">Time zone for timers
+        <select class="f-tz" style="width:100%;margin-top:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px">
+          <option value="Australia/Sydney">NSW / ACT / VIC (Sydney time)</option>
+          <option value="Australia/Brisbane">QLD (Brisbane time)</option>
+          <option value="Australia/Adelaide">SA (Adelaide time)</option>
+          <option value="Australia/Darwin">NT (Darwin time)</option>
+          <option value="Australia/Perth">WA (Perth time)</option>
+          <option value="Australia/Hobart">TAS (Hobart time)</option>
+        </select>
+      </label>
+      <div class="small"><b>Jib lights</b> – one row per controller (WT-DMX-M). For alternating colours add two: e.g. "Odd sections" and "Even sections".</div>
       <div class="zones-ed"></div>
-      <button class="btn ghost small add-zone">+ Add light controller</button>
-      <div class="small">Digital signs (1 panel = 1 m = 96 px). Sign manager link = the VNNOX login page for this client.</div>
+      <button class="btn ghost small add-zone">+ Add jib light controller</button>
+      <div class="small"><b>Block letter sign</b> – RGBW controller(s) for the letters. One row per controller.</div>
+      <div class="letters-ed"></div>
+      <button class="btn ghost small add-letter">+ Add block letter controller</button>
+      <div class="small"><b>Digital signs</b> (1 panel = 1 m = 96 px). Sign manager link = the VNNOX login page for this client.</div>
       <div class="signs-ed"></div>
       <button class="btn ghost small add-sign">+ Add sign</button>
       <div class="row"><button class="btn save">Save crane</button><button class="btn ghost del">Delete crane</button></div>

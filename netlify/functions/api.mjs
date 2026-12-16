@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { getData, saveData } from "./lib/store.mjs";
 import { makeToken, readToken, hashPassword, checkPassword, checkAdmin } from "./lib/auth.mjs";
 import { readLight, applyLight, tuya, tuyaLive } from "./lib/tuya.mjs";
+import { GROUPS, DEFAULT_TZ, cleanTimer, resetTimer } from "./lib/timers.mjs";
 
 export const config = { path: "/api/*" };
 
@@ -32,33 +33,44 @@ async function whoAmI(req, data) {
 
 const cranesFor = (me, data) => me.role === "admin" ? data.cranes : data.cranes.filter((k) => (me.client.craneIds || []).includes(k.id));
 
+const readGroup = (list) => Promise.all((list || []).map(async (z, i) => {
+  try { return { index: i, name: z.name, state: await readLight(z.deviceId, z) }; }
+  catch (e) { return { index: i, name: z.name, state: { online: false }, error: e.message }; }
+}));
+
+const ZONE_TZS = ["Australia/Sydney", "Australia/Brisbane", "Australia/Melbourne", "Australia/Adelaide", "Australia/Darwin", "Australia/Perth", "Australia/Hobart"];
+
 async function craneView(crane) {
-  const zones = await Promise.all((crane.zones || []).map(async (z, i) => {
-    try { return { index: i, name: z.name, state: await readLight(z.deviceId, z) }; }
-    catch (e) { return { index: i, name: z.name, state: { online: false }, error: e.message }; }
-  }));
+  const [zones, letters] = await Promise.all([readGroup(crane.zones), readGroup(crane.letters)]);
+  const timers = Object.fromEntries(GROUPS.map((g) => [g, cleanTimer(crane.timers?.[g] || {})]));
   const signs = (crane.signs || []).map((s) => ({
     name: s.name, widthM: s.widthM, heightM: s.heightM,
     widthPx: Math.round(s.widthM * PX_PER_M), heightPx: Math.round(s.heightM * PX_PER_M),
     manageUrl: s.manageUrl || "",
   }));
-  return { id: crane.id, name: crane.name, site: crane.site, zones, signs };
+  return { id: crane.id, name: crane.name, site: crane.site, tz: crane.tz || DEFAULT_TZ, zones, letters, signs, timers };
 }
+
+// A list of Tuya controllers (jib lights or block letters)
+const devList = (arr, dflt) => (Array.isArray(arr) ? arr : []).slice(0, 8)
+  .map((z) => ({
+    name: clean(z.name, 40) || dflt, deviceId: clean(z.deviceId, 64),
+    mode: z.mode === "pixel" ? "pixel" : "standard",
+    dimmerBlocks: clean(z.dimmerBlocks, 40) || "1",
+    colourBlocks: clean(z.colourBlocks, 40) || "2",
+    dimmerHue: num(z.dimmerHue ?? 120, 0, 360),
+  }))
+  .filter((z) => z.deviceId);
 
 function sanitiseCrane(b, existing = {}) {
   return {
     id: existing.id || newId(),
     name: clean(b.name) || "Unnamed crane",
     site: clean(b.site),
-    zones: (Array.isArray(b.zones) ? b.zones : []).slice(0, 8)
-      .map((z) => ({
-        name: clean(z.name, 40) || "Lights", deviceId: clean(z.deviceId, 64),
-        mode: z.mode === "pixel" ? "pixel" : "standard",
-        dimmerBlocks: clean(z.dimmerBlocks, 40) || "1",
-        colourBlocks: clean(z.colourBlocks, 40) || "2",
-        dimmerHue: num(z.dimmerHue ?? 120, 0, 360),
-      }))
-      .filter((z) => z.deviceId),
+    tz: ZONE_TZS.includes(b.tz) ? b.tz : DEFAULT_TZ,
+    zones: devList(b.zones, "Jib lights"),
+    letters: devList(b.letters, "Block letters"),
+    timers: existing.timers || {},
     signs: (Array.isArray(b.signs) ? b.signs : []).slice(0, 8).map((s) => ({
       name: clean(s.name, 40) || "Sign",
       widthM: num(s.widthM, 1, 20), heightM: num(s.heightM, 1, 10),
@@ -98,14 +110,14 @@ export default async (req) => {
     // ---------- Client + admin: view and control ----------
     if (path === "/me" && method === "GET") {
       const cranes = await Promise.all(cranesFor(me, data).map(craneView));
-      return json({ name: me.name, role: me.role, demo: !tuyaLive(), artworkEmail: artworkEmail(), cranes });
+      return json({ name: me.name, role: me.role, demo: !tuyaLive(), digitalLive: false, artworkEmail: artworkEmail(), cranes });
     }
 
     let m = path.match(/^\/cranes\/([\w-]+)\/lights$/);
     if (m && method === "POST") {
       const crane = cranesFor(me, data).find((k) => k.id === m[1]);
       if (!crane) return fail("Crane not found", 404);
-      const zones = crane.zones || [];
+      const zones = (body.group === "letters" ? crane.letters : crane.zones) || [];
       const a = body.action || {};
       const jobs = [];
       if (a.type === "alternate") {
@@ -116,7 +128,7 @@ export default async (req) => {
         });
       } else {
         const targets = body.zone === "all" || body.zone == null ? zones : [zones[Number(body.zone)]].filter(Boolean);
-        if (!targets.length) return fail("No lights set up on this crane yet");
+        if (!targets.length) return fail("Nothing set up on this crane yet");
         const act = { type: a.type };
         if (a.type === "power") act.on = !!a.on;
         else if (a.type === "colour") Object.assign(act, { h: num(a.h, 0, 360), s: num(a.s, 0, 1000), v: num(a.v ?? 1000, 0, 1000) });
@@ -129,6 +141,17 @@ export default async (req) => {
       const errors = results.filter((r) => r.status === "rejected").map((r) => r.reason.message);
       if (errors.length === results.length && errors.length) return fail(errors[0], 502);
       return json({ ok: true, crane: await craneView(crane), warnings: errors });
+    }
+
+    m = path.match(/^\/cranes\/([\w-]+)\/timers$/);
+    if (m && method === "POST") {
+      if (!cranesFor(me, data).some((k) => k.id === m[1])) return fail("Crane not found", 404);
+      if (!GROUPS.includes(body.group)) return fail("Unknown timer");
+      const crane = data.cranes.find((k) => k.id === m[1]);
+      crane.timers = { ...(crane.timers || {}), [body.group]: cleanTimer(body) };
+      await saveData(data);
+      await resetTimer(crane.id, body.group); // applies within 5 minutes
+      return json({ ok: true, timer: crane.timers[body.group] });
     }
 
     // ---------- Admin only ----------

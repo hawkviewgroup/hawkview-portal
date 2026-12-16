@@ -18,11 +18,11 @@ function localRead() {
 }
 function localWrite(obj) { fs.writeFileSync(process.env.HV_LOCAL_STORE, JSON.stringify(obj, null, 2)); }
 
-async function getKey(key) {
+export async function getKey(key) {
   if (process.env.HV_LOCAL_STORE) return localRead()[key] ?? null;
   return (await netlifyStore()).get(key, { type: "json" });
 }
-async function setKey(key, value) {
+export async function setKey(key, value) {
   if (process.env.HV_LOCAL_STORE) { const all = localRead(); all[key] = value; localWrite(all); return; }
   await (await netlifyStore()).setJSON(key, value);
 }

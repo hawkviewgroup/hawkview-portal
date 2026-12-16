@@ -3,7 +3,11 @@
 Clients log in and see only their own crane(s). Each crane has two sections:
 
 - **Lights** – on/off, colour presets (including Hawkview burgundy), custom colour, brightness, control of all lights or one zone at a time, and "alternate sections" (zone 1, 3, 5… one colour; zone 2, 4, 6… another).
-- **Signs** – each digital sign's size and exact artwork size in pixels (1 m = 96 px), an **Open sign manager** button (VNNOX link) and a **Send new artwork** button that starts an email to info@hawkviewgroup.com.au.
+- **Signs** – two types:
+  - **Block letter sign** – RGBW letters controlled just like the jib lights (on/off, colours, brightness).
+  - **Digital signs** – each sign's size and exact artwork size in pixels (1 m = 96 px), an **Open sign manager** button (VNNOX link) and a **Send new artwork** button that starts an email to info@hawkviewgroup.com.au.
+
+**Timers** – jib lights, block letters and digital signs each have their own on/off timer (times + days, overnight works, e.g. on 6 pm off 5 am). A scheduled job (`netlify/functions/timers.mjs`) checks every 5 minutes, so things switch within 5 minutes of the set time. It only acts at the switch times, so clients can still turn things on/off by hand in between. Each crane has a time zone (set in admin) so QLD/WA cranes run on local time. The digital sign timer is saved now and starts working once VNNOX sign control is connected.
 
 Admin page: **/admin.html** – add cranes (light controllers + signs), add client logins, turn a client's access on/off, and check whether a controller is online.
 

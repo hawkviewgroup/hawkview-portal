@@ -52,57 +52,31 @@
       <div class="site" id="craneSite"></div>
 
       <div class="tabs">
-        <button id="tabLights" class="on">Lights</button>
+        <button id="tabLights" class="on">Jib lights</button>
         <button id="tabSigns">Signs</button>
       </div>
 
-      <!-- LIGHTS -->
+      <!-- JIB LIGHTS -->
       <div id="lightsPane">
         <div id="noLights" class="card hide" style="margin-top:16px">No jib lights are set up on this crane yet. Contact Hawkview to add jib lighting.</div>
-        <div id="lightsCtl">
-          <h2>Control</h2>
-          <div class="zones" id="zones"></div>
-
-          <h2>Power</h2>
-          <div class="power">
-            <button class="btn" id="onBtn">On</button>
-            <button class="btn ghost" id="offBtn">Off</button>
-          </div>
-
-          <h2>Colour</h2>
-          <div class="swatches" id="swatches"></div>
-
-          <div class="slider">
-            <label><span>Custom colour</span><span id="hueVal"></span></label>
-            <input type="range" id="hue" min="0" max="360" value="0">
-          </div>
-          <div class="slider">
-            <label><span>Colour strength</span><span id="satVal"></span></label>
-            <input type="range" id="sat" min="0" max="1000" value="1000">
-          </div>
-          <div class="slider">
-            <label><span>Brightness</span><span id="briVal"></span></label>
-            <input type="range" id="bri" min="10" max="1000" value="1000">
-          </div>
-
-          <div id="twoWrap" class="hide">
-            <h2>Alternate sections</h2>
-            <div class="card">
-              <div class="two">
-                <div><div class="lbl"><span class="dot" id="dotA"></span>Colour A</div><select id="colA"></select></div>
-                <div><div class="lbl"><span class="dot" id="dotB"></span>Colour B</div><select id="colB"></select></div>
-              </div>
-              <button class="btn" id="twoBtn" style="width:100%">Apply alternating colours</button>
-            </div>
-          </div>
-        </div>
+        <div id="lightsPanel"></div>
+        <div id="lightsTimer"></div>
       </div>
 
       <!-- SIGNS -->
       <div id="signsPane" class="hide">
-        <div id="noSigns" class="card hide" style="margin-top:16px">There's no digital signage on this crane. Ask Hawkview about adding a sign.</div>
-        <div id="signList" class="list" style="margin-top:16px"></div>
-        <div id="signHelp" class="hide">
+        <div id="noSigns" class="card hide" style="margin-top:16px">There's no signage on this crane. Ask Hawkview about block letters or a digital sign.</div>
+
+        <div id="lettersWrap" class="hide">
+          <h2 class="section">Block letter sign</h2>
+          <div id="lettersPanel"></div>
+          <div id="lettersTimer"></div>
+        </div>
+
+        <div id="digitalWrap" class="hide">
+          <h2 class="section">Digital signs</h2>
+          <div id="signList" class="list"></div>
+          <div id="digitalTimer"></div>
           <h2>Artwork tips</h2>
           <ul class="tips">
             <li>Make artwork at the exact pixel size shown for the sign.</li>
