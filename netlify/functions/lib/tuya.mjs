@@ -138,6 +138,13 @@ export function paintPayload(h, s, v, blocks) {
   return Buffer.from(bytes).toString("base64");
 }
 
+// Fill the whole strip with one colour (paint bucket): 00 02 01 14 00 | H S V
+export function fillPayload(h, s, v) {
+  const w16 = (x) => [(x >> 8) & 255, x & 255];
+  return Buffer.from([0x00, 0x02, 0x01, PAINT_BLOCKS, 0x00,
+    ...w16(Math.round(h) % 361), ...w16(Math.round(s)), ...w16(Math.round(v))]).toString("base64");
+}
+
 const parseBlocks = (x, dflt) => {
   const list = String(x ?? "").split(/[^0-9]+/).map(Number).filter((n) => n >= 1 && n <= PAINT_BLOCKS);
   return list.length ? list : dflt;
@@ -173,12 +180,21 @@ async function applyPixel(deviceId, action, zone) {
   // White = equal R, G and B (saturation 0) on the colour block
   const [h, s, v] = st.mode === "white" ? [0, 0, st.brightness] : [st.h, st.s, st.v];
   const dimmerBlocks = parseBlocks(zone.dimmerBlocks, [1]);
+  // "all" (or blank) = fill the whole strip with the colour, then paint the dimmer blocks.
+  // This is exactly what worked by hand in Smart Life, and leaves no old colours on other blocks.
+  const fillAll = !zone.colourBlocks || /^\s*all\s*$/i.test(zone.colourBlocks);
   const colourBlocks = parseBlocks(zone.colourBlocks, [2]);
   const dimmerHue = Number.isFinite(+zone.dimmerHue) ? +zone.dimmerHue : 120;
 
   await tuya("POST", `/v1.0/devices/${deviceId}/commands`, { commands: [
     { code: "switch_led", value: true }, { code: "work_mode", value: "colour" }] });
-  await sendProps(deviceId, { paint_colour_data: paintPayload(dimmerHue, 1000, 1000, dimmerBlocks) });
-  await sendProps(deviceId, { paint_colour_data: paintPayload(h, s, Math.max(10, v), colourBlocks) });
+  if (fillAll) {
+    await sendProps(deviceId, { paint_colour_data: fillPayload(h, s, Math.max(10, v)) });
+    await new Promise((r) => setTimeout(r, 400));
+    await sendProps(deviceId, { paint_colour_data: paintPayload(dimmerHue, 1000, 1000, dimmerBlocks) });
+  } else {
+    await sendProps(deviceId, { paint_colour_data: paintPayload(dimmerHue, 1000, 1000, dimmerBlocks) });
+    await sendProps(deviceId, { paint_colour_data: paintPayload(h, s, Math.max(10, v), colourBlocks) });
+  }
   await setPixelState(deviceId, st);
 }

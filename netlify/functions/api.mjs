@@ -57,7 +57,7 @@ const devList = (arr, dflt) => (Array.isArray(arr) ? arr : []).slice(0, 8)
     name: clean(z.name, 40) || dflt, deviceId: clean(z.deviceId, 64),
     mode: z.mode === "pixel" ? "pixel" : "standard",
     dimmerBlocks: clean(z.dimmerBlocks, 40) || "1",
-    colourBlocks: clean(z.colourBlocks, 40) || "2",
+    colourBlocks: clean(z.colourBlocks, 40) || "all",
     dimmerHue: num(z.dimmerHue ?? 120, 0, 360),
   }))
   .filter((z) => z.deviceId);
